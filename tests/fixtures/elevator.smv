@@ -1,0 +1,46 @@
+-- 02-elevator.smv
+-- A lift with three levels (0..3) and a direction that only reverses at the
+-- ends of the shaft.
+--
+-- Note: "floor" is a reserved word in NuSMV (the floor() math function),
+-- so the variable is called "level".
+--
+--   nuXmv examples/models/02-elevator.smv
+
+MODULE main
+
+VAR
+  level : 0..3;
+  dir   : {up, down};
+
+ASSIGN
+  init(level) := 0;
+  init(dir)   := up;
+
+  next(level) := case
+    dir = up   & level < 3 : level + 1;
+    dir = down & level > 0 : level - 1;
+    TRUE                   : level;
+  esac;
+
+  next(dir) := case
+    dir = up   & level = 3 : down;
+    dir = down & level = 0 : up;
+    TRUE                  : dir;
+  esac;
+
+-- Safety: the lift never leaves the shaft.
+SPEC AG (level >= 0 & level <= 3)
+
+-- At the top the lift must start descending, and vice versa.
+SPEC AG (level = 3 -> AX (dir = down))
+SPEC AG (level = 0 -> AX (dir = up))
+
+-- Liveness: from any level the lift eventually reaches the top.
+-- The fairness constraint rules out the scheduler simply never moving it.
+LTLSPEC G (level = 0 -> F (level = 3))
+  FAIRNESS TRUE
+
+-- Liveness: the lift keeps visiting the bottom as well.
+LTLSPEC G (level = 3 -> F (level = 0))
+  FAIRNESS TRUE

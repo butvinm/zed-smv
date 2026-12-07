@@ -1,0 +1,11 @@
+name = "SMV"
+version = "0.1.0"
+authors = ["Mikhail Butvin <butvin.mikhail@gmail.com>"]
+description = "NuSMV and nuXmv language support with syntax highlighting, comment toggling, auto-indentation, and code outline."
+repository = "https://github.com/butvinm/zed-smv"
+id = "smv"
+schema_version = 1
+
+[grammars.smv]
+repository = "https://github.com/butvinm/tree-sitter-smv"
+rev = "cb19d9facd87040e809d55eea14d6a4855d73c1b"

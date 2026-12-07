@@ -1,0 +1,19 @@
+MODULE main
+
+VAR
+  request : boolean;
+  steps : 0..15;
+
+DEFINE
+  at_limit := steps >= limit;
+
+CONSTANTS idle, running;
+
+ASSIGN
+  init(steps) := 0;
+  next(steps) := case
+    request : 1;
+    TRUE : 0;
+  esac;
+
+SPEC AG steps = 0;

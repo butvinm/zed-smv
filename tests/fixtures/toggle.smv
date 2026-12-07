@@ -1,0 +1,21 @@
+-- 01-toggle.smv
+-- The smallest possible nuXmv model: one boolean that flips every step.
+-- Useful to sanity-check the installation and to recall the CTL operators.
+--
+--   nuXmv examples/models/01-toggle.smv
+
+MODULE main
+
+VAR
+  x : boolean;
+
+ASSIGN
+  init(x) := FALSE;
+  next(x) := !x;
+
+-- Safety: the variable never leaves its type domain.
+SPEC AG (x = FALSE | x = TRUE)
+
+-- Reachability: both values are reachable from the initial state.
+SPEC EF x
+SPEC EF !x

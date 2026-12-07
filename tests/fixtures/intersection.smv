@@ -1,0 +1,160 @@
+-- 03-intersection.smv
+-- Нерегулируемый перекресток: две дороги, по одной полосе в каждую сторону.
+--
+-- Машина, подъехавшая к перекрестку, проезжает его, если нет помехи справа.
+-- Проезд занимает одну единицу времени. Машины одной дороги в
+-- противоположных направлениях проезжают одновременно.
+--
+-- Направления: С (north), В (east), Ю (south), З (west).
+-- Правостороннее движение: машина, едущая на юг, держит западную половину
+-- дороги, поэтому помеха справа приходит с запада. Кольцо уступки:
+-- С -> З -> Ю -> В -> С.
+--
+-- Проверяются два свойства из задания:
+--   1) отсутствие дедлока;
+--   2) отсутствие бесконечного откладывания.
+--
+--   nuXmv examples/models/03-intersection.smv
+
+MODULE main
+
+VAR
+  -- Длины очередей по направлениям. Очередь ограничена сверху двумя
+  -- машинами: это делает модель конечной и не меняет достижимость дедлока.
+  qc : 0..2;
+  qv : 0..2;
+  qy : 0..2;
+  qz : 0..2;
+
+  -- Модель потока.
+  preset : {p_random, p_mixed, p_rare_same, p_rare_diff, p_rare_staggered};
+
+  -- Решение о прибытии машины на переходе. Для случайного потока оно
+  -- свободно, то есть модель над-аппроксимирует все стохастические потоки
+  -- сразу. Для редкого потока прибытие определяется обратным отсчетом.
+  arr_c : boolean;
+  arr_v : boolean;
+  arr_y : boolean;
+  arr_z : boolean;
+
+  -- Обратный отсчет до следующего прибытия в редком потоке.
+  timer_c : 0..9;
+  timer_v : 0..9;
+  timer_y : 0..9;
+  timer_z : 0..9;
+
+  -- Событие: на этом переходе через перекресток проехала машина
+  -- соответствующего направления.
+  moved_c : boolean;
+  moved_v : boolean;
+  moved_y : boolean;
+  moved_z : boolean;
+
+DEFINE
+  -- Направление считается случайным в зависимости от модели потока.
+  rnd_c := !(preset = p_rare_same | preset = p_rare_diff | preset = p_rare_staggered);
+  rnd_v := !(preset = p_rare_same | preset = p_rare_diff | preset = p_rare_staggered);
+  rnd_y := !(preset = p_mixed | preset = p_rare_same | preset = p_rare_diff | preset = p_rare_staggered);
+  rnd_z := !(preset = p_rare_same | preset = p_rare_diff | preset = p_rare_staggered);
+
+  -- Период редкого потока: не более одной машины за N единиц времени.
+  per_c := case
+    preset = p_rare_same : 3;
+    preset = p_rare_diff  : 3;
+    TRUE : 6;
+  esac;
+  per_v := case
+    preset = p_rare_same : 3;
+    preset = p_rare_diff  : 5;
+    TRUE : 6;
+  esac;
+  per_y := case
+    preset = p_rare_same : 3;
+    preset = p_rare_diff  : 7;
+    TRUE : 6;
+  esac;
+  per_z := case
+    preset = p_rare_same : 3;
+    preset = p_rare_diff  : 9;
+    TRUE : 6;
+  esac;
+
+  -- Фаза сдвига: первая машина приезжает на шаге фаза + 1.
+  phase_c := case preset = p_rare_diff : 0; TRUE : 0; esac;
+  phase_v := case preset = p_rare_diff : 1; TRUE : 0; esac;
+  phase_y := case preset = p_rare_diff : 2; TRUE : 0; esac;
+  phase_z := case preset = p_rare_diff : 3; preset = p_rare_staggered : 3; TRUE : 0; esac;
+
+  -- Машина прибывает на этом переходе: 1 или 0.
+  inc_c := case (qc < 2) & ((rnd_c & arr_c) | (!rnd_c & timer_c = 0)) : 1; TRUE : 0; esac;
+  inc_v := case (qv < 2) & ((rnd_v & arr_v) | (!rnd_v & timer_v = 0)) : 1; TRUE : 0; esac;
+  inc_y := case (qy < 2) & ((rnd_y & arr_y) | (!rnd_y & timer_y = 0)) : 1; TRUE : 0; esac;
+  inc_z := case (qz < 2) & ((rnd_z & arr_z) | (!rnd_z & timer_z = 0)) : 1; TRUE : 0; esac;
+
+  -- Кто может ехать: своя очередь непуста, а справа никого нет.
+  -- Кольцо уступки С -> З -> Ю -> В -> С.
+  can_c := qc > 0 & qz = 0;
+  can_v := qv > 0 & qc = 0;
+  can_y := qy > 0 & qv = 0;
+  can_z := qz > 0 & qy = 0;
+
+  -- Дедлок: в каждой из четырех очередей стоит машина. Тогда каждая
+  -- упирается в очередь справа и никто не может ехать.
+  jam := qc > 0 & qv > 0 & qy > 0 & qz > 0;
+
+ASSIGN
+  init(preset) := {p_random, p_mixed, p_rare_same, p_rare_diff, p_rare_staggered};
+  next(preset) := preset;
+
+  init(qc) := 0;
+  init(qv) := 0;
+  init(qy) := 0;
+  init(qz) := 0;
+
+  init(arr_c) := {FALSE, TRUE};
+  init(arr_v) := {FALSE, TRUE};
+  init(arr_y) := {FALSE, TRUE};
+  init(arr_z) := {FALSE, TRUE};
+  next(arr_c) := {FALSE, TRUE};
+  next(arr_v) := {FALSE, TRUE};
+  next(arr_y) := {FALSE, TRUE};
+  next(arr_z) := {FALSE, TRUE};
+
+  init(timer_c) := phase_c;
+  init(timer_v) := phase_v;
+  init(timer_y) := phase_y;
+  init(timer_z) := phase_z;
+
+  init(moved_c) := FALSE;
+  init(moved_v) := FALSE;
+  init(moved_y) := FALSE;
+  init(moved_z) := FALSE;
+
+  -- Очереди: прибытие плюс, проезд минус.
+  next(qc) := case can_c : qc - 1 + inc_c; TRUE : qc + inc_c; esac;
+  next(qv) := case can_v : qv - 1 + inc_v; TRUE : qv + inc_v; esac;
+  next(qy) := case can_y : qy - 1 + inc_y; TRUE : qy + inc_y; esac;
+  next(qz) := case can_z : qz - 1 + inc_z; TRUE : qz + inc_z; esac;
+
+  -- Обратный отсчет редкого потока.
+  next(timer_c) := case rnd_c : timer_c; timer_c = 0 : per_c - 1; TRUE : timer_c - 1; esac;
+  next(timer_v) := case rnd_v : timer_v; timer_v = 0 : per_v - 1; TRUE : timer_v - 1; esac;
+  next(timer_y) := case rnd_y : timer_y; timer_y = 0 : per_y - 1; TRUE : timer_y - 1; esac;
+  next(timer_z) := case rnd_z : timer_z; timer_z = 0 : per_z - 1; TRUE : timer_z - 1; esac;
+
+  next(moved_c) := can_c;
+  next(moved_v) := can_v;
+  next(moved_y) := can_y;
+  next(moved_z) := can_z;
+
+-- 1. Отсутствие дедлока: перекресток не должен встать.
+LTLSPEC G !jam
+  FAIRNESS TRUE
+
+-- 2. Отсутствие бесконечного откладывания: если в очереди направления
+--    стоит машина, то рано или поздно из этого направления проедет машина.
+--    Справедливость нужна, чтобы исключить пути, на которых движение
+--    просто остановлено по построению.
+LTLSPEC G (qc > 0 -> F moved_c) & G (qv > 0 -> F moved_v) &
+         G (qy > 0 -> F moved_y) & G (qz > 0 -> F moved_z)
+  FAIRNESS TRUE
